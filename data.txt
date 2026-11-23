@@ -1,0 +1,35 @@
+const DATA = {
+  meta: {
+    anneeMin: 1996,
+    anneeMax: 2025,
+    reference: [1996, 2005],
+    statReference: "mediane",
+    periodeQmna: [1, 12],          // mois retenus pour le minimum : [1, 12] = année entière, [6, 10] = juin-octobre
+    sources: ["Hub'Eau hydrométrie", "Météo-France", "VigiEau"]
+  },
+
+  stations: [
+    {
+      station: "W1410010",         // code Hub'Eau, clé unique
+      riviere: "Isère",
+      lieu: "Grenoble",
+      debitMoyen: 180,             // m³/s, sur toute la période
+      qmnaRef: 86.5,               // m³/s, médiane des QMNA 1996-2005
+      qmna5: 72,                   // m³/s, seuil "année sèche 1 fois sur 5"
+      tendance: { pente: -0.8, valeurDebut: 4.1 }   // en points d'écart par an, Theil-Sen
+    }
+  ],
+
+  annees: [
+    {
+      station: "W1410010",         // renvoie à stations[].station
+      annee: 2022,
+      qmna: 61,                    // m³/s
+      ecart: -29.5,                // %, (qmna - qmnaRef) / qmnaRef × 100
+      moisEtiage: 8,               // 1 à 12
+      tMoyEte: 23.4,               // °C, null si indisponible
+      precipCumul: 610,            // mm sur l'année, null si indisponible
+      niveauAlerte: "crise"        // VigiEau, null avant 2012
+    }
+  ]
+};
