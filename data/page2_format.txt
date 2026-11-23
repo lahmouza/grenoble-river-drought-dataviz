@@ -1,0 +1,95 @@
+// Page 2 : rivière choisie (diagramme des années triées, détails, prédiction, alerte)
+//
+// Item = une année d'une station  -> une barre du diagramme.
+// Attributs et type (Card & Mackinlay) -> variable graphique (Bertin) :
+//   annee        ordonné       -> position x (ordre = tri par sécheresse, pas chronologique)
+//   secheresse   quantitatif   -> hauteur de la barre (position y, Q)
+//   prevision    nominal       -> texture / couleur (barre pleine orange vs pointillée rose)
+//   details      quantitatifs  -> pas encodés : affichés au clic (détails à la demande)
+//
+// Mêmes noms, unités et définitions que page1_format.txt quand le champ existe déjà.
+// Valeurs ci-dessous = exemple cohérent avec page1 (station W1410010).
+
+const DATA_PAGE2 = {
+  meta: {
+    anneesHistorique: [1996, 2025],
+    anneesPrevision: [2026, 2030],   // 5 ans
+    nbBarresMax: null,               // null = toutes les années, sinon top N plus sèches
+    unite: "%",                      // unité de secheresse et du seuil
+    sources: ["Hub'Eau hydrométrie", "Météo-France", "VigiEau"]
+  },
+
+  // clé = code station (= stations[].station de la page 1) : accès direct au clic sur une bulle
+  rivieres: {
+    "W1410010": {
+      riviere: "Isère",
+      lieu: "Grenoble",
+
+      // seuil à ne pas dépasser, affiché à côté du diagramme
+      // alerte clignotante si une barre (historique ou prévue) a secheresse > seuil.valeur
+      seuil: {
+        valeur: 16.8,                // %, (qmnaRef - qmna5) / qmnaRef × 100 = (86.5 - 72) / 86.5
+        base: "qmna5"                // seuil dérivé de stations[].qmna5 (page 1)
+      },
+
+      // années historiques, DÉJÀ TRIÉES par secheresse décroissante (la plus sèche d'abord)
+      annees: [
+        {
+          annee: 2022,
+          secheresse: 29.5,          // %, = -ecart de la page 1 ; > 0 = plus sec que la référence
+          details: {                 // affiché au clic sur la barre ; null si indisponible
+            qmna: 61,                // m³/s
+            ecart: -29.5,            // %, identique à page 1
+            moisEtiage: 8,           // 1 à 12
+            tMoy: 14.6,              // °C, moyenne annuelle
+            tMax: 38.6,              // °C, maximum journalier de l'année
+            tMin: -6.1,              // °C, minimum journalier de l'année
+            tMoyEte: 23.4,           // °C, juin-août (identique à page 1)
+            precipCumul: 610,        // mm sur l'année (identique à page 1)
+            joursSansPluie: 41,      // plus longue série de jours consécutifs < 1 mm
+            niveauAlerte: "crise",   // VigiEau : null | "vigilance" | "alerte" | "alerte renforcée" | "crise" ; null avant 2012
+            joursRestriction: 87     // jours sous arrêté VigiEau (niveau >= "alerte"), null avant 2012
+          }
+        },
+        {
+          annee: 2019,
+          secheresse: 27.7,
+          details: { qmna: 62.5, ecart: -27.7, moisEtiage: 9, tMoy: 13.8, tMax: 37.1, tMin: -7.4,
+                     tMoyEte: 22.6, precipCumul: 790, joursSansPluie: 28,
+                     niveauAlerte: "alerte renforcée", joursRestriction: 54 }
+        },
+        {
+          annee: 2003,
+          secheresse: 25.1,
+          details: { qmna: 64.8, ecart: -25.1, moisEtiage: 8, tMoy: 13.9, tMax: 37.4, tMin: -11.2,
+                     tMoyEte: 24.1, precipCumul: 720, joursSansPluie: 33,
+                     niveauAlerte: null, joursRestriction: null }
+        },
+        {
+          annee: 2011,
+          secheresse: 19.0,
+          details: { qmna: 70.1, ecart: -19.0, moisEtiage: 5, tMoy: 13.5, tMax: 34.0, tMin: -9.8,
+                     tMoyEte: 20.9, precipCumul: 760, joursSansPluie: 30,
+                     niveauAlerte: null, joursRestriction: null }
+        }
+        // ... les autres années jusqu'à 30 ; les années humides ont secheresse < 0
+      ],
+
+      // bouton « Prédiction » : 5 barres ajoutées à droite, en ordre chronologique
+      // modèle = droite de Theil-Sen de stations[].tendance (page 1) :
+      //   ecart(annee) = valeurDebut + pente × (annee - 1996) ; secheresse = -ecart
+      previsions: {
+        methode: "theil-sen",
+        annees: [
+          { annee: 2026, secheresse: 19.9, intervalle: [8.6, 31.2], qmnaPrevu: 69.3 },
+          { annee: 2027, secheresse: 20.7, intervalle: [9.1, 32.3], qmnaPrevu: 68.6 },
+          { annee: 2028, secheresse: 21.5, intervalle: [9.6, 33.4], qmnaPrevu: 67.9 },
+          { annee: 2029, secheresse: 22.3, intervalle: [10.1, 34.5], qmnaPrevu: 67.2 },
+          { annee: 2030, secheresse: 23.1, intervalle: [10.6, 35.6], qmnaPrevu: 66.5 }
+          // intervalle : [bas, haut] en %, quantiles 10 % / 90 % des résidus du modèle
+          // qmnaPrevu : m³/s, qmnaRef × (1 - secheresse / 100)
+        ]
+      }
+    }
+  }
+};
