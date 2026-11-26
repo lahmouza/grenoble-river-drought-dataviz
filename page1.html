@@ -5,11 +5,22 @@
   <title>Sécheresse des rivières autour de Grenoble</title>
   <style>
     body { font-family: sans-serif; margin: 20px; }
+    #controles { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+    #slider { width: 400px; }
+    #play { width: 90px; padding: 4px 8px; cursor: pointer; }
+    #labelAnnee { font-weight: bold; }
     #bulles { width: 100%; max-width: 1000px; display: block; }
   </style>
 </head>
 <body>
   <h1>Sécheresse des rivières autour de Grenoble</h1>
+
+  <div id="controles">
+    <button id="play">▶ Play</button>
+    <input type="range" id="slider">
+    <span id="labelAnnee"></span>
+  </div>
+
   <svg id="bulles"></svg>
 
   <script src="lib/d3.v7.js"></script>
