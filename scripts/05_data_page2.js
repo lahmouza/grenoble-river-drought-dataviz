@@ -2,21 +2,30 @@ import * as d3 from "d3";
 import { readFile, writeFile } from "node:fs/promises";
 
 // 1. Chargement des données réelles Hub'Eau déjà traitées à l'étape 4
-const dataPage1 = JSON.parse(await readFile("data/data.json", "utf8"));
+const dataPage1 = JSON.parse(await readFile("data/data_page1.json", "utf8"));
 
-const SECTEURS = [
-  { id: "grenoble", lat: 45.19, lon: 5.72 },
-  { id: "vercors",  lat: 45.05, lon: 5.52 },
-  { id: "oisans",   lat: 45.02, lon: 5.95 },
-  { id: "chambery", lat: 45.56, lon: 5.92 }
-];
+// coordonnées des sites, enregistrées par l'étape 01
+const sitesCandidats = JSON.parse(await readFile("data/raw/hubeau/sites_candidats.json", "utf8"));
+const infoSites = d3.index(sitesCandidats, d => d.code_site);
 
-const SECTEUR_PAR_RIVIERE = {
-  W1410010: "grenoble", W2832011: "grenoble",
-  W3340001: "vercors",  W3335212: "vercors",  W2804020: "vercors",
-  W2767211: "oisans",   W2750002: "oisans",   W2314010: "oisans",   W2335210: "oisans", W2405010: "oisans",
-  V1315020: "chambery", V1316440: "chambery", V1318210: "chambery", W1105010: "chambery", V1504010: "chambery", V1515010: "chambery"
-};
+// un point météo par station : la météo est prise exactement là où le débit est mesuré
+const POINTS_METEO = dataPage1.stations.map(st => {
+  const site = infoSites.get(st.station);
+
+  if (!site || site.lat == null || site.lon == null) {
+    throw new Error(`Coordonnées introuvables pour ${st.station} dans sites_candidats.json`);
+  }
+
+  return {
+    station: st.station,
+    riviere: st.riviere,
+    lat: site.lat,
+    lon: site.lon
+  };
+});
+
+const POINTS_PAR_REQUETE = 4;   // Open-Meteo : on envoie les points par petits lots
+const PAUSE_ENTRE_LOTS = 2000;  // ms, pour éviter l'erreur 429 (trop de requêtes)
 
 const ANNEES_PREVISION = [2026, 2027, 2028, 2029, 2030];
 const attendre = ms => new Promise(r => setTimeout(r, ms));
@@ -128,38 +137,84 @@ function calculerPrevisionsTheilSen(anneesChrono, qmnaRef) {
 }
 
 // 2. Interrogation de l'API météo Open-Meteo Archive (données réelles)
-process.stdout.write("Interrogation API météo (1996-2025)... ");
+//    une série 1996-2025 par station, aux coordonnées du site hydrométrique
+async function telechargerMeteo(points) {
+  const params = new URLSearchParams({
+    latitude: points.map(p => p.lat).join(","),
+    longitude: points.map(p => p.lon).join(","),
+    start_date: "1996-01-01",
+    end_date: "2025-12-31",
+    daily: "temperature_2m_mean,temperature_2m_max,temperature_2m_min,precipitation_sum",
+    timezone: "Europe/Paris"
+  });
 
-const params = new URLSearchParams({
-  latitude: SECTEURS.map(s => s.lat).join(","),
-  longitude: SECTEURS.map(s => s.lon).join(","),
-  start_date: "1996-01-01",
-  end_date: "2025-12-31",
-  daily: "temperature_2m_mean,temperature_2m_max,temperature_2m_min,precipitation_sum",
-  timezone: "Europe/Paris"
-});
+  const reponse = await fetchRobuste(`https://archive-api.open-meteo.com/v1/archive?${params}`);
 
-const reponse = await fetchRobuste(`https://archive-api.open-meteo.com/v1/archive?${params}`);
-const resultats = Array.isArray(reponse) ? reponse : [reponse];
+  // un seul point : Open-Meteo renvoie un objet ; plusieurs points : un tableau, dans le même ordre
+  return Array.isArray(reponse) ? reponse : [reponse];
+}
 
-const meteoParSecteur = new Map();
-SECTEURS.forEach((sec, idx) => {
-  meteoParSecteur.set(sec.id, agregerDailyParAnnee(resultats[idx].daily));
-});
+process.stdout.write(`Interrogation API météo (1996-2025, ${POINTS_METEO.length} stations)... `);
+
+const meteoParStation = new Map();   // code station -> Map(annee -> météo de l'année)
+const altitudeParStation = new Map(); // code station -> altitude utilisée par Open-Meteo
+
+for (let i = 0; i < POINTS_METEO.length; i += POINTS_PAR_REQUETE) {
+  const lot = POINTS_METEO.slice(i, i + POINTS_PAR_REQUETE);
+  const resultats = await telechargerMeteo(lot);
+
+  lot.forEach((point, k) => {
+    meteoParStation.set(point.station, agregerDailyParAnnee(resultats[k].daily));
+    altitudeParStation.set(point.station, resultats[k].elevation);
+  });
+
+  process.stdout.write(`${Math.min(i + POINTS_PAR_REQUETE, POINTS_METEO.length)}/${POINTS_METEO.length} `);
+
+  if (i + POINTS_PAR_REQUETE < POINTS_METEO.length) {
+    await attendre(PAUSE_ENTRE_LOTS);
+  }
+}
+
 console.log("OK");
+
+// Contrôle : altitude et climat moyen retenus pour chaque station
+console.table(POINTS_METEO.map(p => {
+  const meteo = [...meteoParStation.get(p.station).values()];
+
+  return {
+    station: p.station,
+    riviere: p.riviere,
+    lat: p.lat,
+    lon: p.lon,
+    altitude_m: altitudeParStation.get(p.station),
+    tMoy_1996_2025: Math.round(d3.mean(meteo, d => d.tMoy) * 10) / 10,
+    precip_moy_mm: Math.round(d3.mean(meteo, d => d.precipCumul))
+  };
+}));
 
 // 3. Construction du JSON réel pour les 16 rivières
 const rivieres = {};
 
 for (const st of dataPage1.stations) {
-  const idSecteur = SECTEUR_PAR_RIVIERE[st.station] ?? "grenoble";
-  const meteoParAnnee = meteoParSecteur.get(idSecteur);
+  const meteoParAnnee = meteoParStation.get(st.station);
 
   const seuilPourcent = Math.round(((st.qmnaRef - st.qmna5) / st.qmnaRef) * 1000) / 10;
   const anneesStation = dataPage1.annees.filter(a => a.station === st.station);
 
-  // Tri de la plus sèche à la plus humide
-  const annees = d3.sort(anneesStation, d => d.qmna).map(d => {
+  // Tri de la plus sèche à la plus humide :
+  // écart le plus négatif d'abord (= secheresse la plus forte),
+  // puis qmna en cas d'égalité sur l'écart arrondi
+  const anneesTriees = d3.sort(anneesStation, (a, b) => {
+    const parEcart = a.ecart - b.ecart;
+
+    if (parEcart !== 0) {
+      return parEcart;
+    }
+
+    return a.qmna - b.qmna;
+  });
+
+  const annees = anneesTriees.map(d => {
     const m = meteoParAnnee?.get(d.annee) ?? {};
     const secheresse = Math.round(-d.ecart * 10) / 10;
 
@@ -230,4 +285,24 @@ await writeFile(
 );
 
 console.log("\n→ data/data_page2.json et data/data_page2.js générés avec toutes les vraies données !");
+
+
+// 4. Compléter la page 1 avec la météo de chaque station
+//    (l'étape 04 laisse tMoyEte et precipCumul à null : la météo n'est connue qu'ici)
+for (const ligne of dataPage1.annees) {
+  const meteo = meteoParStation.get(ligne.station)?.get(ligne.annee);
+
+  ligne.tMoyEte = meteo?.tMoyEte ?? null;
+  ligne.precipCumul = meteo?.precipCumul ?? null;
+}
+
+dataPage1.meta.sources = ["Hub'Eau hydrométrie", "Open-Meteo Archive"];
+
+await writeFile("data/data_page1.json", JSON.stringify(dataPage1, null, 2));
+await writeFile(
+  "data/data_page1.js",
+  `// Généré automatiquement par scripts/04_assembler_data.js, météo ajoutée par scripts/05_data_page2.js\nconst DATA = ${JSON.stringify(dataPage1, null, 2)};\n`
+);
+
+console.log("→ data/data_page1.json et data/data_page1.js complétés avec tMoyEte et precipCumul");
 

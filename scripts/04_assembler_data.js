@@ -11,9 +11,9 @@ const META = {
 };
 
 // 1. Chargement des données intermédiaires
-const sitesCandidats = JSON.parse(await readFile("data/sites_candidats.json", "utf8"));
-const qmmBrut = JSON.parse(await readFile("data/qmm_brut.json", "utf8"));
-const qmnaAnnuels = JSON.parse(await readFile("data/qmna_annuels.json", "utf8"));
+const sitesCandidats = JSON.parse(await readFile("data/raw/hubeau/sites_candidats.json", "utf8"));
+const qmmBrut = JSON.parse(await readFile("data/raw/hubeau/qmm_brut.json", "utf8"));
+const qmnaAnnuels = JSON.parse(await readFile("data/raw/hubeau/qmna_annuels.json", "utf8"));
 
 const infoSites = d3.index(sitesCandidats, d => d.code_site);
 
@@ -73,7 +73,9 @@ for (const [codeSite, rows] of parStation) {
     return {
       station: codeSite,
       annee: d.annee,
-      qmna: Math.round(d.qmna * 100) / 100,
+      // 3 décimales = précision au litre/s : nécessaire pour les petits cours d'eau
+      // (avec 2 décimales, 15 l/s et 24 l/s donnaient tous les deux 0.02)
+      qmna: Math.round(d.qmna * 1000) / 1000,
       ecart: Math.round(ecart * 10) / 10,
       moisEtiage: d.moisEtiage,
       tMoyEte: null,
@@ -124,10 +126,10 @@ console.table(
 );
 
 // 5. Export JSON et JS
-await writeFile("data/data.json", JSON.stringify(DATA, null, 2));
+await writeFile("data/data_page1.json", JSON.stringify(DATA, null, 2));
 await writeFile(
-  "data/data.js",
+  "data/data_page1.js",
   `// Généré automatiquement par scripts/04_assembler_data.js\nconst DATA = ${JSON.stringify(DATA, null, 2)};\n`
 );
 
-console.log(`→ data/data.json et data/data.js générés (${stationsTriees.length} stations, ${annees.length} années)`);
+console.log(`→ data/data_page1.json et data/data_page1.js générés (${stationsTriees.length} stations, ${annees.length} années)`);

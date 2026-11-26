@@ -1,0 +1,3 @@
+node_modules/
+# fichiers bruts téléchargés (Hub'Eau) : chacun les recrée avec `npm run donnees:tout`
+data/raw/
