@@ -1,0 +1,17 @@
+{
+  "name": "open-data",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "fake": "node data/fake/generate_fake_db.cjs",
+    "hubeau:sites": "node scripts/01_sites_candidats.js",
+    "hubeau:couverture": "node scripts/02_couverture.js",
+    "page1": "node scripts/03_calcul_qmna.js && node scripts/04_assembler_data.js",
+    "page2": "node scripts/05_data_page2.js",
+    "donnees": "npm run page1 && npm run page2",
+    "donnees:tout": "npm run hubeau:sites && npm run hubeau:couverture && npm run donnees"
+  },
+  "dependencies": {
+    "d3": "^7.9.0"
+  }
+}

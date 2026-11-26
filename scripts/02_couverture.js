@@ -8,7 +8,7 @@ const SEUIL = 0.85;            // part minimale de mois présents pour dire "OK"
 const LOT = 5;                 // requêtes en parallèle
 
 // ---------- 1. sites à interroger ----------
-const sites = JSON.parse(await readFile("data/sites_candidats.json", "utf8"));
+const sites = JSON.parse(await readFile("data/raw/hubeau/sites_candidats.json", "utf8"));
 const BRUIT = /source|résurgence|captée|canal/i;   // pas de vraie rivière
 const retenus = sites.filter(s => s.riviere && !BRUIT.test(s.libelle));
 console.log(`${retenus.length} sites interrogés (sur ${sites.length})`);
@@ -116,6 +116,6 @@ console.log("\nRelais possibles :");
 console.table(relais);
 console.log("\n" + ["OK", "PARTIEL", "VIDE"].map(k => `${k} : ${resume.filter(r => r.statut === k).length}`).join("   "));
 
-await writeFile("data/couverture_sites.json", JSON.stringify({ resume, relais }, null, 2));
-await writeFile("data/qmm_brut.json", JSON.stringify(brut));
-console.log("→ data/couverture_sites.json et data/qmm_brut.json écrits");
+await writeFile("data/raw/hubeau/couverture_sites.json", JSON.stringify({ resume, relais }, null, 2));
+await writeFile("data/raw/hubeau/qmm_brut.json", JSON.stringify(brut));
+console.log("→ data/raw/hubeau/couverture_sites.json et qmm_brut.json écrits");

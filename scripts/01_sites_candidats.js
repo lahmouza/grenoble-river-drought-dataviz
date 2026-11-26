@@ -42,6 +42,7 @@ const sites = d3.sort(
 
 console.table(sites.map(({ lon, lat, ...reste }) => reste));
 
-await mkdir("data", { recursive: true });
-await writeFile("data/sites_candidats.json", JSON.stringify(sites, null, 2));
-console.log("→ data/sites_candidats.json écrit");
+// fichiers intermédiaires rangés dans data/raw/hubeau/
+await mkdir("data/raw/hubeau", { recursive: true });
+await writeFile("data/raw/hubeau/sites_candidats.json", JSON.stringify(sites, null, 2));
+console.log("→ data/raw/hubeau/sites_candidats.json écrit");
